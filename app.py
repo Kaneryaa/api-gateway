@@ -1,4 +1,5 @@
 import json
+import os
 from http.client import HTTPConnection, HTTPException
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import urlsplit
@@ -7,10 +8,12 @@ ROUTES = {"users": 8001, "products": 8002, "orders": 8003, "payments": 8004}
 
 
 def handle(method, path, body):
-    port = ROUTES.get(path.split("/")[1])
+    resource = path.split("/")[1]
+    port = ROUTES.get(resource)
     if not port:
         return 404, {"error": "unknown route"}
-    connection = HTTPConnection("127.0.0.1", port, timeout=5)
+    host = os.getenv(f"{resource.upper()}_HOST", "127.0.0.1")
+    connection = HTTPConnection(host, port, timeout=5)
     try:
         connection.request(method, path, body, {"Content-Type": "application/json"})
         response = connection.getresponse()
@@ -49,5 +52,5 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    with HTTPServer(("127.0.0.1", 8000), Handler) as server:
+    with HTTPServer((os.getenv("GATEWAY_BIND", "127.0.0.1"), 8000), Handler) as server:
         server.serve_forever()
