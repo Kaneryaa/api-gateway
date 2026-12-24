@@ -1,5 +1,6 @@
 import json
 import os
+from pathlib import Path
 from http.client import HTTPConnection, HTTPException
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import urlsplit
@@ -26,6 +27,14 @@ class Handler(BaseHTTPRequestHandler):
     def dispatch(self):
         try:
             path = urlsplit(self.path).path.rstrip("/")
+            if not path and self.command == "GET":
+                page = Path(__file__).with_name("index.html").read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(page)))
+                self.end_headers()
+                self.wfile.write(page)
+                return
             size = int(self.headers.get("Content-Length", "0"))
             if not 0 <= size <= 65536:
                 raise ValueError("invalid request size")

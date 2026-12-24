@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MCM · Store API</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1050px;padding:4vw;background:#f3f5f9;color:#142940;font:16px/1.5 system-ui}
+header,nav,footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+header{border-bottom:1px solid #ccd6e3;padding-bottom:20px}b{background:#182f49;color:white;padding:6px 12px;border-radius:8px;letter-spacing:2px}
+h1{font-size:clamp(30px,5vw,48px);letter-spacing:-.05em;margin:36px 0 0}p{color:#52657c;margin:4px 0 26px}
+a{color:#006957}nav{justify-content:flex-start;margin-bottom:16px}
+button{font:600 15px system-ui;border:none;background:#e1e8f0;color:#233b53;padding:11px 18px;border-radius:9px;cursor:pointer}
+button:hover{filter:brightness(.92)}button[aria-pressed=true],#send{background:#006957;color:white}
+main{display:grid;grid-template-columns:1fr 1fr;gap:16px}section{min-width:0;background:white;padding:24px;border-radius:16px}
+section+section{background:#142940;color:#cce4ff}h2{font-size:18px;margin:0 0 16px}
+textarea,pre{font:15px/1.6 monospace;overflow:auto}textarea{width:100%;padding:14px;border:1px solid #bccddd;border-radius:8px;background:#fafcff;color:inherit;margin:16px 0;resize:vertical}
+pre{max-height:400px;white-space:pre-wrap;overflow-wrap:anywhere}small{display:block;margin-top:24px;color:#52657c}
+@media(max-width:680px){main{grid-template-columns:1fr}button{padding:10px 12px}}
+</style>
+<header><div><b>MCM</b> &nbsp; Store API</div><a href="/health" id="health">Checking gateway…</a></header>
+<h1>API explorer</h1>
+<p>Choose a service to view its records or send a new request.</p>
+<nav></nav>
+<main>
+<section><h2>Request</h2><a id="endpoint"></a>
+<textarea rows="7" id="body" aria-label="JSON request body" spellcheck="false"></textarea>
+<footer><button id="list">GET records</button><button id="send">POST record</button></footer></section>
+<section aria-live="polite"><h2 id="status">Response</h2><pre></pre></section>
+</main>
+<small>Local demo · Prices are in cents. Use existing user and product IDs for orders, then an order ID for a mock payment. Data resets when services restart.</small>
+<script>
+const q = selector => document.querySelector(selector);
+const examples = {users:{name:'Sam'},products:{name:'Book',price_cents:500},orders:{user_id:1,product_id:1,quantity:2},payments:{order_id:1}};
+let sequence = 0;
+async function request(method){
+  const id = ++sequence, path = q('#endpoint').pathname;
+  q('#status').textContent = method+' '+path+' …';
+  q('pre').textContent = '';
+  try {
+    const options = {method};
+    if(method==='POST'){
+      options.body = JSON.stringify(JSON.parse(q('textarea').value));
+      options.headers = {'Content-Type':'application/json'};
+    }
+    const response = await fetch(path,options);
+    const data = await response.json();
+    if(id!==sequence)return;
+    q('#status').textContent = method+' '+path+' · '+response.status;
+    q('pre').textContent = JSON.stringify(data,null,2);
+  } catch(error){
+    if(id!==sequence)return;
+    q('#status').textContent = 'Request failed';
+    q('pre').textContent = error.message;
+  }
+}
+for(const [name,example] of Object.entries(examples)){
+  const tab = document.createElement('button');
+  tab.textContent = name[0].toUpperCase()+name.slice(1);
+  tab.onclick = ()=>{
+    for(const item of document.querySelectorAll('nav button'))item.setAttribute('aria-pressed',item===tab);
+    q('#endpoint').href = '/'+name;
+    q('#endpoint').textContent = q('#endpoint').href;
+    q('textarea').value = JSON.stringify(example,null,2);
+    request('GET');
+  };
+  q('nav').append(tab);
+}
+q('#list').onclick = ()=>request('GET');
+q('#send').onclick = ()=>request('POST');
+q('nav button').click();
+fetch('/health').then(r=>r.json()).then(data=>q('#health').textContent='Gateway · '+data.status)
+.catch(()=>q('#health').textContent='Gateway unavailable');
+</script>
+</html>
